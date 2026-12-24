@@ -15,9 +15,11 @@ namespace rtc::realtime {
 //
 // Rooms give ephemeral, DB-free fan-out for high-frequency signals (typing
 // indicators, presence) to the *online* participants of a conversation. On
-// connect a session joins the rooms of its conversations; on disconnect all its
-// memberships are removed in one call. Authoritative membership still lives in
-// the database — rooms are a routing cache, not the source of truth.
+// connect a session joins the rooms of its conversations; while it is open,
+// ConnectionManager joins and leaves rooms as membership events pass through it;
+// on disconnect all its memberships are removed in one call. Authoritative
+// membership still lives in the database — rooms are a routing cache, not the
+// source of truth.
 class RoomManager {
   public:
     void join(std::int64_t conversation_id, crow::websocket::connection* conn);
