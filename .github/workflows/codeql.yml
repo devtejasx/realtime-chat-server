@@ -7,6 +7,7 @@ on:
     branches: [main]
   schedule:
     - cron: "0 3 * * 1"   # weekly, Monday 03:00 UTC
+  workflow_dispatch:
 
 jobs:
   analyze:
@@ -27,7 +28,7 @@ jobs:
             libssl-dev libpq-dev
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: cpp
 
@@ -37,4 +38,4 @@ jobs:
           cmake --build build --parallel
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
