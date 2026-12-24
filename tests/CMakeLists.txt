@@ -17,6 +17,7 @@ add_executable(rtc_tests
     auth_service_test.cpp
     auth_api_test.cpp
     user_repository_test.cpp
+    connection_pool_test.cpp
     # Phase 2
     user_profile_test.cpp
     conversation_service_test.cpp

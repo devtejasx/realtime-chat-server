@@ -22,7 +22,7 @@ distributed tracing.
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-manifests-326CE5?logo=kubernetes&logoColor=white)
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-433%20passing-success)
+![Tests](https://img.shields.io/badge/tests-436%20passing-success)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 
 [Overview](#overview) · [Features](#features) · [Architecture](#architecture) ·
@@ -519,14 +519,14 @@ Or against an existing build:
 ctest --test-dir build --output-on-failure
 ```
 
-A default build registers **433 tests** across two CTest labels. Building with
-`-DRTC_BUILD_BENCHMARKS=ON` adds a third label and one more test, for 434. The
+A default build registers **436 tests** across two CTest labels. Building with
+`-DRTC_BUILD_BENCHMARKS=ON` adds a third label and one more test, for 437. The
 badge at the top of this page is the default figure; it is static, so reproduce
 it rather than trust it.
 
 | Label | Count | What it covers |
 | --- | --- | --- |
-| `unit` | 426 | Config, validation, security, every service, realtime managers, DTO/OpenAPI contract, RBAC, tracing, reliability primitives, broker semantics, and HTTP-level routing through the real Crow router in-process |
+| `unit` | 429 | Config, validation, security, every service, realtime managers, DTO/OpenAPI contract, RBAC, tracing, reliability primitives, broker semantics, and HTTP-level routing through the real Crow router in-process |
 | `live` | 7 | A real listening socket — the only way to exercise Crow's global middleware chain, including prefix parity between `/api` and `/api/v1` |
 | `benchmark` | 1 | Only with `RTC_BUILD_BENCHMARKS=ON`: a smoke pass proving the microbenchmarks still execute (not a performance gate) |
 
@@ -540,8 +540,9 @@ so the default run stays green with no infrastructure:
 RTC_RUN_DB_TESTS=1 DB_HOST=localhost DB_PORT=5432 ctest --test-dir build --output-on-failure
 ```
 
-Seven tests move from skipped to executed; they run the real migration runner
-against PostgreSQL. CI runs with them enabled.
+Ten tests move from skipped to executed: seven run the real migration runner
+against PostgreSQL, and three check that the connection pool recovers when the
+server hangs up on it. CI runs with them enabled.
 
 **Cluster and WebSocket coverage** lives in the unit suite via injected fakes
 (`distributed_presence_test`, `cluster_broadcast_test`, `ws_protocol_test`,

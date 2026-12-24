@@ -1,11 +1,25 @@
 #include "rtc/database/connection_pool.hpp"
 
+#include <pqxx/nontransaction>
 #include <utility>
 
 #include "rtc/errors/exceptions.hpp"
 #include "rtc/logging/logger.hpp"
 
 namespace rtc::database {
+namespace {
+
+[[nodiscard]] bool responds(pqxx::connection& connection) {
+    try {
+        pqxx::nontransaction probe(connection);
+        (void) probe.exec("SELECT 1");
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+}  // namespace
 
 // ---------------------------------------------------------------------------
 // PooledConnection
@@ -35,10 +49,14 @@ void PooledConnection::return_to_pool() noexcept {
 // ---------------------------------------------------------------------------
 // ConnectionPool
 // ---------------------------------------------------------------------------
-ConnectionPool::ConnectionPool(std::string connection_string, std::size_t size)
-    : connection_string_(std::move(connection_string)), size_(size == 0 ? 1 : size) {
+ConnectionPool::ConnectionPool(std::string connection_string,
+                               std::size_t size,
+                               std::chrono::milliseconds probe_after_idle)
+    : connection_string_(std::move(connection_string)),
+      size_(size == 0 ? 1 : size),
+      probe_after_idle_(probe_after_idle) {
     for (std::size_t i = 0; i < size_; ++i) {
-        idle_.push(make_connection());
+        idle_.push({make_connection(), std::chrono::steady_clock::now()});
     }
     RTC_LOG_INFO("Database connection pool initialised with {} connection(s)", size_);
 }
@@ -72,15 +90,24 @@ PooledConnection ConnectionPool::acquire() {
         throw rtc::errors::DatabaseException("Connection pool is shutting down");
     }
 
-    auto conn = std::move(idle_.front());
+    auto [conn, since] = std::move(idle_.front());
     idle_.pop();
     lock.unlock();
 
     // Replace a connection that has died since it was last returned so callers
     // never receive a broken handle.
-    if (conn == nullptr || !conn->is_open()) {
+    const bool probe = std::chrono::steady_clock::now() - since >= probe_after_idle_;
+    if (conn == nullptr || !conn->is_open() || (probe && !responds(*conn))) {
         RTC_LOG_WARN("Replacing a dead pooled database connection");
-        conn = make_connection();
+        try {
+            conn = make_connection();
+        } catch (...) {
+            // The slot has to go back even though there is nothing to put in it.
+            // Dropping it would shrink the pool by one on every failed attempt,
+            // until acquire() waits forever on a pool with no connections left.
+            release(nullptr);
+            throw;
+        }
     }
     return PooledConnection(this, std::move(conn));
 }
@@ -90,7 +117,7 @@ void ConnectionPool::release(std::unique_ptr<pqxx::connection> conn) noexcept {
     if (shutting_down_) {
         return;  // let the connection be destroyed
     }
-    idle_.push(std::move(conn));
+    idle_.push({std::move(conn), std::chrono::steady_clock::now()});
     available_.notify_one();
 }
 

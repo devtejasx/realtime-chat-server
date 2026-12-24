@@ -20,6 +20,10 @@ is never written to logs.
   connection to the pool on destruction. It **blocks** until one is free.
 - Broken connections are detected and transparently **replaced** on lease, so
   callers always receive an open connection.
+- A connection idle for 30 seconds or more is **probed** with `SELECT 1` before it
+  is leased, because libpq only notices that the server hung up when a query fails.
+- If a replacement cannot be opened, the lease throws and the slot goes back to
+  the pool, so an outage never shrinks it.
 - Synchronised with a mutex + condition variable.
 
 Repositories never touch the pool directly; `BaseRepository::with_transaction`
