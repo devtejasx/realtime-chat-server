@@ -35,8 +35,8 @@ File exceeds the limit. Raise `MAX_UPLOAD_BYTES` **and** Nginx
 `client_max_body_size` (keep them in sync).
 
 **Uploads fail with 415.**
-Content type not on the allow-list, or the extension doesn't match the declared
-type. See [Security.md](Security.md) for the accepted types.
+Content type not on the allow-list, or the file's contents don't match the
+declared type (for example a JPEG uploaded as `image/png`). See [Security.md](Security.md) for the accepted types.
 
 **Redis not being used despite `REDIS_ENABLED=true`.**
 The binary must be built with `-DRTC_WITH_REDIS=ON` (the production image is).
