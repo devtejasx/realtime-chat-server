@@ -194,7 +194,9 @@ onmessage ──► touch activity ─► dispatch (ping/typing/send/mark_*) ─
   sized for thousands of concurrent connections.
 - Presence is reference-counted so multi-device users report "offline" only when
   their last session closes.
-- Typing indicators route through `RoomManager` (no DB) and are never persisted.
+- Typing indicators route through `RoomManager` and are never persisted. Rooms are
+  filled on connect and then kept in step by the membership events that
+  `ConnectionManager` delivers, on every instance.
 - Message/receipt writes reuse the pooled connections and prepared,
   fixed-shape SQL from the repository layer.
 - Broadcast payloads are serialised **once** and delivered to every target

@@ -17,6 +17,7 @@ add_executable(rtc_tests
     auth_service_test.cpp
     auth_api_test.cpp
     user_repository_test.cpp
+    connection_pool_test.cpp
     # Phase 2
     user_profile_test.cpp
     conversation_service_test.cpp
@@ -26,6 +27,7 @@ add_executable(rtc_tests
     session_manager_test.cpp
     room_manager_test.cpp
     connection_manager_test.cpp
+    room_membership_test.cpp
     messaging_integration_test.cpp
     # Phase 3
     cache_store_test.cpp
@@ -34,6 +36,7 @@ add_executable(rtc_tests
     background_executor_test.cpp
     metrics_registry_test.cpp
     mime_test.cpp
+    attachment_service_test.cpp
     reaction_service_test.cpp
     notification_service_test.cpp
     session_service_test.cpp

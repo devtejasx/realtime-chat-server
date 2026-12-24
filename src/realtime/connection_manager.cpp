@@ -1,8 +1,10 @@
 #include "rtc/realtime/connection_manager.hpp"
 
+#include <optional>
 #include <utility>
 
 #include "rtc/logging/logger.hpp"
+#include "rtc/realtime/events.hpp"
 
 namespace rtc::realtime {
 namespace {
@@ -14,6 +16,14 @@ constexpr const char* kFieldEvent = "event";
 constexpr const char* kFieldData = "data";
 constexpr const char* kFieldUserIds = "user_ids";
 constexpr const char* kFieldConversationId = "conversation_id";
+
+[[nodiscard]] std::optional<std::int64_t> int_field(const nlohmann::json& data, const char* field) {
+    const auto it = data.find(field);
+    if (it == data.end() || !it->is_number_integer()) {
+        return std::nullopt;
+    }
+    return it->get<std::int64_t>();
+}
 
 }  // namespace
 
@@ -53,6 +63,7 @@ std::shared_ptr<Session> ConnectionManager::register_session(crow::websocket::co
 }
 
 std::shared_ptr<Session> ConnectionManager::unregister_session(crow::websocket::connection* conn) {
+    std::lock_guard<std::mutex> lock(membership_mutex_);
     rooms_.leave_all(conn);
     return sessions_.remove(conn);
 }
@@ -112,9 +123,52 @@ void ConnectionManager::send_to_sessions(const std::vector<std::shared_ptr<Sessi
     }
 }
 
+void ConnectionManager::sync_room_membership(const std::vector<std::int64_t>& user_ids,
+                                             std::string_view type,
+                                             const nlohmann::json& data) {
+    const bool created = type == events::kConversationCreated;
+    const bool joining = created || type == events::kMemberAdded;
+    const bool removed = type == events::kMemberRemoved;
+    if (!joining && !removed && type != events::kConversationDeleted) {
+        return;
+    }
+
+    // conversation.created carries the conversation itself; the others refer to it.
+    const auto conversation_id = int_field(data, created ? "id" : kFieldConversationId);
+    if (!conversation_id) {
+        return;
+    }
+
+    // Everyone notified of a removal still belongs to the room except the one
+    // user it names. For the other events the recipients are the members.
+    std::vector<std::int64_t> affected = user_ids;
+    if (removed) {
+        const auto removed_user = int_field(data, "user_id");
+        if (!removed_user) {
+            return;
+        }
+        affected.assign(1, *removed_user);
+    }
+
+    std::lock_guard<std::mutex> lock(membership_mutex_);
+    for (const std::int64_t user_id : affected) {
+        for (auto* conn : sessions_.connections_for_user(user_id)) {
+            if (joining) {
+                rooms_.join(*conversation_id, conn);
+            } else {
+                rooms_.leave(*conversation_id, conn);
+            }
+        }
+    }
+}
+
 void ConnectionManager::deliver_local(const std::vector<std::int64_t>& user_ids,
                                       std::string_view type,
                                       const nlohmann::json& data) {
+    // Before the frames go out, so a client that reacts to conversation.created
+    // straight away is already in the room.
+    sync_room_membership(user_ids, type, data);
+
     const protocol::Envelope envelope{};
     for (const std::int64_t user_id : user_ids) {
         send_to_sessions(sessions_.sessions_for_user(user_id),

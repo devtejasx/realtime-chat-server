@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <memory>
@@ -53,18 +54,29 @@ class PooledConnection {
 // connection is available (or the timeout elapses). Broken connections are
 // transparently replaced when leased, so callers always receive an open
 // connection. The pool is non-copyable and outlives every lease it hands out.
+//
+// libpq only notices that the server hung up when a query fails, so a connection
+// that has been idle for a while is probed before it is leased. Servers do hang
+// up on idle clients: a restart, a proxy timeout, or a serverless database going
+// to sleep. Without the probe each dead connection costs one request, and a
+// pool of them is enough consecutive failures to trip the circuit breaker.
 class ConnectionPool {
   public:
+    static constexpr std::chrono::milliseconds kDefaultProbeAfterIdle{30'000};
+
     // Builds `size` open connections from `connection_string`. Throws
     // rtc::errors::DatabaseException if the initial connections cannot be made.
-    ConnectionPool(std::string connection_string, std::size_t size);
+    ConnectionPool(std::string connection_string,
+                   std::size_t size,
+                   std::chrono::milliseconds probe_after_idle = kDefaultProbeAfterIdle);
     ~ConnectionPool();
 
     ConnectionPool(const ConnectionPool&) = delete;
     ConnectionPool& operator=(const ConnectionPool&) = delete;
 
     // Leases a connection, blocking until one is free. The returned lease
-    // guarantees an open connection.
+    // guarantees an open connection. Throws rtc::errors::DatabaseException if a
+    // broken connection cannot be replaced; the next call tries again.
     [[nodiscard]] PooledConnection acquire();
 
     [[nodiscard]] std::size_t size() const noexcept { return size_; }
@@ -86,14 +98,21 @@ class ConnectionPool {
   private:
     friend class PooledConnection;
 
+    struct IdleConnection {
+        // Null when the last attempt to replace a broken connection failed.
+        std::unique_ptr<pqxx::connection> connection;
+        std::chrono::steady_clock::time_point since;
+    };
+
     [[nodiscard]] std::unique_ptr<pqxx::connection> make_connection() const;
     void release(std::unique_ptr<pqxx::connection> conn) noexcept;
 
     std::string connection_string_;
     std::size_t size_;
+    std::chrono::milliseconds probe_after_idle_;
     std::mutex mutex_;
     std::condition_variable available_;
-    std::queue<std::unique_ptr<pqxx::connection>> idle_;
+    std::queue<IdleConnection> idle_;
     bool shutting_down_ = false;
     reliability::CircuitBreaker* breaker_ = nullptr;
 };

@@ -387,7 +387,8 @@ All Phase 3 REST endpoints (except `/metrics`) require a Bearer access token.
 
 ### `POST /api/attachments`
 Multipart upload (field name `file`). Rate-limited per user. Validates size and
-an explicit MIME allow-list; images are thumbnailed asynchronously.
+an explicit MIME allow-list, and rejects a file whose contents don't match its
+declared type with `415`; images are thumbnailed asynchronously.
 
 ```bash
 curl -X POST http://localhost:8080/api/attachments \

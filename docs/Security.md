@@ -49,7 +49,9 @@ cookies.
 ## Upload security
 
 - Explicit **MIME allow-list**; everything else is rejected with `415`.
-- Declared content type is **cross-checked against the file extension**.
+- The content type is **verified against the file's magic bytes**; a mismatch is
+  rejected with `415`. Text types have no signature, so they are only checked for
+  binary content.
 - Per-upload **size limit** (`MAX_UPLOAD_BYTES`) enforced in the app and mirrored
   by Nginx `client_max_body_size` → `413`.
 - Storage keys are **traversal-safe** (no absolute paths, no `..`), generated

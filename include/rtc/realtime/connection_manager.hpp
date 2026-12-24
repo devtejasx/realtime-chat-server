@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
@@ -41,6 +42,14 @@ namespace rtc::realtime {
 // The cluster subscriber calls the local-only forms, which is what stops a
 // message ping-ponging between instances. (Origin-node filtering in the bus is
 // the second, independent guard.)
+//
+// Room membership
+// ---------------
+// A connection joins the rooms of its conversations when it opens, but
+// membership keeps changing while it stays open. Every such change is already
+// announced to the affected users (conversation.created, member_added, ...), and
+// deliver_local() is the one path all of those announcements take on every
+// instance, so that is where the rooms are kept in step.
 class ConnectionManager final : public IEventBroadcaster {
   public:
     // --- lifecycle (called by the WebSocket controller) ---
@@ -123,6 +132,17 @@ class ConnectionManager final : public IEventBroadcaster {
 
     static void send_raw(crow::websocket::connection* conn, const std::string& payload);
 
+    // Applies a membership event to the rooms of this instance's connections.
+    // Any other event, or a body it does not understand, is ignored.
+    void sync_room_membership(const std::vector<std::int64_t>& user_ids,
+                              std::string_view type,
+                              const nlohmann::json& data);
+
+    // Held while joining an existing session to a room and while unregistering
+    // one. Without it a connection could close between the two and leave its
+    // address behind in a room, where a later connection allocated at the same
+    // address would inherit somebody else's conversation.
+    std::mutex membership_mutex_;
     SessionManager sessions_;
     RoomManager rooms_;
     IClusterBus* cluster_ = nullptr;  // non-owning; Application owns the bus

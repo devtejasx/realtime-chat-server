@@ -34,7 +34,10 @@ int main(int argc, char** argv) {
                          ex.has_details() ? " (" + ex.details() + ")" : "");
         return 78;  // EX_CONFIG
     } catch (const rtc::errors::AppException& ex) {
-        RTC_LOG_CRITICAL("Fatal application error [{}]: {}", ex.code(), ex.message());
+        RTC_LOG_CRITICAL("Fatal application error [{}]: {}{}",
+                         ex.code(),
+                         ex.message(),
+                         ex.has_details() ? " (" + ex.details() + ")" : "");
         return 1;
     } catch (const std::exception& ex) {
         RTC_LOG_CRITICAL("Fatal error: {}", ex.what());
