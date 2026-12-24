@@ -26,6 +26,7 @@ add_executable(rtc_tests
     session_manager_test.cpp
     room_manager_test.cpp
     connection_manager_test.cpp
+    room_membership_test.cpp
     messaging_integration_test.cpp
     # Phase 3
     cache_store_test.cpp
