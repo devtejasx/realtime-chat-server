@@ -35,6 +35,7 @@ add_executable(rtc_tests
     background_executor_test.cpp
     metrics_registry_test.cpp
     mime_test.cpp
+    attachment_service_test.cpp
     reaction_service_test.cpp
     notification_service_test.cpp
     session_service_test.cpp

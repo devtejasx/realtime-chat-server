@@ -12,8 +12,9 @@
 namespace rtc::services {
 namespace {
 
-// Derives an effective, allowed content type, cross-checking the declared type
-// against the filename extension to resist spoofing.
+// Derives an effective, allowed content type: the declared type if it is on the
+// allow-list, otherwise the one the filename extension implies. Both come from
+// the uploader, so upload() still has to check the result against the bytes.
 [[nodiscard]] std::string resolve_content_type(const std::string& declared,
                                                const std::string& filename) {
     if (!declared.empty() && media::is_allowed_upload_type(declared)) {
@@ -47,6 +48,11 @@ models::Attachment AttachmentService::upload(UploadInput input) {
 
     const std::string content_type =
         resolve_content_type(input.declared_content_type, input.filename);
+    // Before anything is stored: the type is what the file is later served as.
+    if (!media::content_matches_type(content_type, input.bytes)) {
+        throw rtc::errors::UnsupportedMediaTypeException("File content does not match its type",
+                                                         "content_type=" + content_type);
+    }
     const models::AttachmentKind kind = media::classify(content_type);
 
     // Opaque, collision-resistant key namespaced by owner; preserves extension.
